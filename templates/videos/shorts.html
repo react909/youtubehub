@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>Shorts — VideoHub</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        * { box-sizing: border-box; margin:0; padding:0; }
+        html, body { height:100%; background:#000; color:#fff; font-family: Inter, Arial, sans-serif; }
+
+        .shorts-container {
+            height: 100vh;
+            overflow-y: auto;
+            scroll-snap-type: y mandatory;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .short-item {
+            height: 100vh;
+            width: 100%;
+            max-width: calc(100vh * 9 / 16);
+            margin: 0 auto;
+            scroll-snap-align: start;
+            position: relative;
+            display: flex;
+            align-items: stretch;
+            justify-content: center;
+            background: #000;
+        }
+
+        .short-video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+            background: #000;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        .top-controls {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            z-index: 120;
+            display: flex;
+            gap: 10px;
+        }
+        .top-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.45);
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            font-size: 18px;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.5);
+        }
+
+        .short-actions {
+            position: absolute;
+            right: 16px;
+            bottom: 150px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            z-index: 90;
+        }
+        .action-btn {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.06);
+            border: none;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 20px;
+            transition: transform .12s ease;
+        }
+        .action-btn:hover { transform: translateY(-6px); }
+        .action-count { font-size: 12px; margin-top: 6px; color: #ddd; text-align: center; }
+
+        .action-btn.liked { background: linear-gradient(180deg, #ff6b81, #ff2d55); color: #fff; }
+
+        .center-overlay {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 110;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity .16s ease;
+        }
+        .center-overlay.show { opacity: 1; }
+        .center-overlay .icon {
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 42px;
+            color: #fff;
+        }
+
+        .short-info {
+            position: absolute;
+            left: 16px;
+            bottom: 22px;
+            right: 120px;
+            z-index: 80;
+            text-shadow: 0 6px 18px rgba(0,0,0,0.8);
+        }
+        .creator-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        .creator-avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #fff;
+        }
+        .follow-btn {
+            background: #ff2b2b;
+            color: #fff;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 18px;
+            font-size: 13px;
+            margin-left: auto;
+        }
+
+        .modal-panel {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: -100%;
+            background: linear-gradient(180deg, #0b0b0b, #0a0a0a);
+            color: #fff;
+            padding: 12px;
+            border-top-left-radius: 12px;
+            border-top-right-radius: 12px;
+            transition: bottom 0.3s ease-out, opacity 0.3s ease-out; /* Анимация slide-up + fade */
+            z-index: 200;
+            max-height: 72vh;
+            overflow: auto;
+            opacity: 0; /* Для fade */
+        }
+        .modal-panel.show {
+            bottom: 0;
+            opacity: 1;
+        }
+        .comment-list { padding: 6px 4px; }
+        .comment-row { padding: 8px 6px; border-bottom: 1px solid rgba(255,255,255,0.03); }
+
+        .share-modal-card {
+            position: fixed;
+            left: 50%;
+            top: 40%;
+            transform: translate(-50%, -40%);
+            background: #111;
+            padding: 10px 12px;
+            border-radius: 10px;
+            z-index: 240;
+            display: none;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+        }
+        .share-modal-card.show { display: block; }
+
+        .menu-modal {
+            position: fixed;
+            right: 12px;
+            top: 64px;
+            background: #121212;
+            color: #fff;
+            border-radius: 8px;
+            padding: 8px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+            z-index: 250;
+            display: none;
+        }
+        .menu-modal.show { display: block; }
+
+        .report-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+
+        .default-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+    border: 2px solid #fff;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+/* Разные цвета для разных пользователей */
+.default-avatar.color-1 { background: linear-gradient(45deg, #ff0000, #ff6b6b); }
+.default-avatar.color-2 { background: linear-gradient(45deg, #4CAF50, #8BC34A); }
+.default-avatar.color-3 { background: linear-gradient(45deg, #2196F3, #03A9F4); }
+.default-avatar.color-4 { background: linear-gradient(45deg, #9C27B0, #E91E63); }
+.default-avatar.color-5 { background: linear-gradient(45deg, #FF9800, #FFC107); }
+    </style>
+</head>
+<body>
+
+<!-- Навигация -->
+<div style="position: fixed; top: 10px; left: 12px; z-index: 1000;">
+    <a href="{% url 'videos:home' %}" class="btn btn-outline-light btn-sm">← Назад</a>
+</div>
+
+<!-- Контейнер шортов -->
+<div class="shorts-container" id="shortsContainer">
+    {% for short in shorts %}
+    <div class="short-item" data-short-id="{{ short.id }}">
+        <video
+            id="video-{{ short.id }}"
+            class="short-video"
+            src="{{ short.video_file.url }}"
+            playsinline
+            preload="metadata"
+            muted
+            loop
+            data-short-id="{{ short.id }}"
+        ></video>
+
+        <!-- Верхние контролы -->
+        <div class="top-controls">
+            <button class="top-btn top-sound-btn" aria-label="sound">🔊</button>
+            <button class="top-btn menu-btn" data-short-id="{{ short.id }}" aria-label="menu">⋯</button>
+            <button class="top-btn top-fullscreen-btn" aria-label="fullscreen">⛶</button>
+        </div>
+
+        <!-- Правые кнопки -->
+        <div class="short-actions">
+            <div style="text-align: center;">
+                <button class="action-btn like-btn" data-id="{{ short.id }}" aria-label="like">❤</button>
+                <div class="action-count likes-count" id="likes-{{ short.id }}">{{ short.likes_count }}</div>
+            </div>
+            <div style="text-align: center;">
+                <button class="action-btn comment-btn" data-id="{{ short.id }}" aria-label="comment">💬</button>
+                <div class="action-count comments-count" id="comments-{{ short.id }}">0</div> <!-- Инит 0, обновим JS -->
+            </div>
+            <div style="text-align: center;">
+                <button class="action-btn share-btn" data-id="{{ short.id }}" aria-label="share">⤴</button>
+                <div class="action-count">Поделиться</div>
+            </div>
+        </div>
+
+        <!-- Оверлей -->
+        <div class="center-overlay" id="overlay-{{ short.id }}">
+            <div class="icon" id="overlayIcon-{{ short.id }}">▶</div>
+        </div>
+
+    <div class="short-info">
+    <div class="creator-row">
+        <a href="{% url 'users:profile' short.author.username %}" style="display:flex; align-items:center; text-decoration:none; color:inherit;">
+            {% if short.author.profile.avatar %}
+            <img src="{{ short.author.profile.avatar.url }}" class="creator-avatar" alt="avatar">
+            {% else %}
+            <div class="creator-avatar" style="background:#444; display:flex; align-items:center; justify-content:center;">👤</div>
+            {% endif %}
+            <div style="margin-left:10px;">
+                <div style="display:flex; align-items:center; gap:6px; font-size:15px; font-weight:600;">
+                    {{ short.author.get_full_name|default:short.author.username }}
+                    {% if short.author.profile.is_verified %}
+                    <img src="/static/images/1711047110_-removebg-preview-fotor-2025092801841.png" alt="✓" style="width: 16px; height: 16px; object-fit: contain;">
+                    {% endif %}
+                </div>
+            </div>
+        </a>
+        <button class="follow-btn" onclick="followUser({{ short.author.id }}, event)">Подписаться</button>
+    </div>
+    <div style="margin-top:6px; opacity:0.95;">{{ short.title }}</div>
+    <div style="margin-top:6px; font-size:13px; color:#ccc;">👁️ {{ short.views }} просмотров • 🎵 Оригинальный звук</div>
+</div>
+
+    </div>
+    {% empty %}
+    <div style="height: 100vh; display: flex; align-items: center; justify-content: center;">
+        <div style="text-align: center;">
+            <h3>Шортов пока нет</h3>
+            <a href="{% url 'videos:upload_short' %}" class="btn btn-danger mt-3">Создать первый шорт</a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Комментарии модал -->
+<div id="commentModal" class="modal-panel comment-modal" aria-hidden="true">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+        <strong>Комментарии</strong>
+        <button onclick="closeComments()" class="btn btn-sm btn-light">Закрыть</button>
+    </div>
+    <div id="commentList" class="comment-list"></div>
+    <div style="display: flex; gap: 8px; margin-top: 8px;">
+        <input id="commentInput" class="form-control" placeholder="Написать комментарий..."/>
+        <button id="sendCommentBtn" class="btn btn-primary">Отправить</button>
+    </div>
+</div>
+
+<!-- Шер модал -->
+<div id="shareModal" class="share-modal-card" role="dialog" aria-hidden="true">
+    <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px;">
+        <button class="btn btn-sm btn-light" onclick="shareVia('telegram')">Telegram</button>
+        <button class="btn btn-sm btn-light" onclick="shareVia('whatsapp')">WhatsApp</button>
+        <button class="btn btn-sm btn-light" onclick="shareVia('facebook')">Facebook</button>
+        <button class="btn btn-sm btn-light" onclick="copyShareLink()">Копировать ссылку</button>
+        <button class="btn btn-sm btn-secondary" onclick="closeShare()">Закрыть</button>
+    </div>
+    <div id="shareUrl" style="font-size: 13px; color: #ddd;"></div>
+</div>
+
+<script>
+    (function() {
+        const csrftoken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const shortsContainer = document.getElementById('shortsContainer');
+        const videos = Array.from(document.querySelectorAll('.short-video'));
+        let activeVideo = null;
+
+        function adaptVideoSizes() {
+            videos.forEach(v => {
+                const item = v.closest('.short-item');
+                if (item) {
+                    const aspect = 9 / 16;
+                    const maxW = window.innerHeight * aspect;
+                    item.style.maxWidth = `${maxW}px`;
+                }
+            });
+        }
+        window.addEventListener('resize', adaptVideoSizes);
+        adaptVideoSizes();
+
+        const clickDelay = 220;
+        const clickState = new Map();
+
+        function setActiveVideo(videoEl) {
+            if (!videoEl) return;
+            if (activeVideo && activeVideo !== videoEl) {
+                activeVideo.pause();
+                activeVideo.muted = true;
+                const prevOverlay = document.getElementById('overlay-' + activeVideo.dataset.shortId);
+                if (prevOverlay) prevOverlay.classList.remove('show');
+            }
+            activeVideo = videoEl;
+            activeVideo.muted = false;
+            activeVideo.play().catch(() => {});
+        }
+
+        const observer = new IntersectionObserver((entries) => {
+            let best = null;
+            entries.forEach(en => {
+                if (en.isIntersecting && (!best || en.intersectionRatio > best.intersectionRatio)) best = en;
+            });
+            if (best) {
+                setActiveVideo(best.target);
+                initShortData(best.target.dataset.shortId);  // Инит лайки/комменты для видимого шорта
+            }
+        }, { root: shortsContainer, threshold: [0.55, 0.6, 0.75] });
+
+        videos.forEach(v => {
+            observer.observe(v);
+            v.muted = true;
+            v.loop = true;
+            v.preload = 'metadata';
+
+            const overlay = document.getElementById('overlay-' + v.dataset.shortId);
+            v.addEventListener('play', () => overlay?.classList.remove('show'));
+            v.addEventListener('pause', () => overlay?.classList.add('show'));
+
+            v.addEventListener('click', (ev) => {
+                const sid = v.dataset.shortId;
+                if (clickState.has(sid)) {
+                    clearTimeout(clickState.get(sid));
+                    clickState.delete(sid);
+                    handleDoubleClick(sid, v);
+                } else {
+                    const t = setTimeout(() => {
+                        clickState.delete(sid);
+                        handleSingleClick(sid, v);
+                    }, clickDelay);
+                    clickState.set(sid, t);
+                }
+            });
+        });
+
+        // Инит data для шорта (лайки status/count, комменты count)
+        async function initShortData(shortId) {
+            try {
+                const likeRes = await fetch(`/videos/shorts/${shortId}/like/status/`);
+                if (likeRes.ok) {
+                    const data = await likeRes.json();
+                    const btn = document.querySelector(`.like-btn[data-id='${shortId}']`);
+                    const count = document.getElementById(`likes-${shortId}`);
+                    btn.classList.toggle('liked', data.liked);
+                    count.textContent = data.likes_count;
+                }
+            } catch (e) { console.error('Like init error'); }
+
+            try {
+                const countRes = await fetch(`/videos/shorts/${shortId}/comments/count/`);
+                if (countRes.ok) {
+                    const data = await countRes.json();
+                    document.getElementById(`comments-${shortId}`).textContent = data.count;
+                }
+            } catch (e) { console.error('Comments count init error'); }
+        }
+
+        function handleSingleClick(shortId, videoEl) {
+            if (videoEl.paused) {
+                if (activeVideo && activeVideo !== videoEl) {
+                    activeVideo.pause();
+                    activeVideo.muted = true;
+                }
+                videoEl.play().catch(() => {});
+                document.getElementById('overlay-' + shortId)?.classList.remove('show');
+                activeVideo = videoEl;
+            } else {
+                videoEl.pause();
+                document.getElementById('overlay-' + shortId)?.classList.add('show');
+            }
+        }
+
+        function handleDoubleClick(shortId, videoEl) {
+            const likeBtn = document.querySelector(`.like-btn[data-id='${shortId}']`);
+            if (likeBtn) {
+                likeBtn.classList.add('liked');
+                setTimeout(() => likeBtn.classList.remove('liked'), 700);
+            }
+            handleLike(shortId);
+        }
+
+        async function handleLike(shortId) {
+            const btn = document.querySelector(`.like-btn[data-id='${shortId}']`);
+            const count = document.getElementById('likes-' + shortId);
+            if (!btn || !count) return;
+            btn.disabled = true;
+            try {
+                const resp = await fetch(`/videos/shorts/${shortId}/like/`, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrftoken, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ like_status: !btn.classList.contains('liked') })
+                });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    btn.classList.toggle('liked', data.liked);
+                    count.textContent = data.likes_count;
+                } else {
+                    toggleLikeLocal(btn, count);
+                }
+            } catch (e) {
+                toggleLikeLocal(btn, count);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function toggleLikeLocal(btn, countEl) {
+            const liked = btn.classList.contains('liked');
+            let cur = parseInt(countEl.textContent.replace(/\s/g, '')) || 0;
+            if (liked) {
+                btn.classList.remove('liked');
+                cur = Math.max(0, cur - 1);
+            } else {
+                btn.classList.add('liked');
+                cur += 1;
+            }
+            countEl.textContent = cur;
+        }
+
+        document.addEventListener('click', (e) => {
+            const like = e.target.closest('.like-btn');
+            if (like) return handleLike(like.dataset.id);
+
+            const comment = e.target.closest('.comment-btn');
+            if (comment) return openCommentsFor(comment.dataset.id);
+
+            const share = e.target.closest('.share-btn');
+            if (share) return openShareFor(share.dataset.id);
+
+            const menu = e.target.closest('.menu-btn');
+            if (menu) return openMenuUI(menu.dataset.shortId, menu);
+
+            const topSound = e.target.closest('.top-sound-btn');
+            if (topSound) {
+                const vid = topSound.closest('.short-item').querySelector('video');
+                if (vid) {
+                    vid.muted = !vid.muted;
+                    topSound.textContent = vid.muted ? '🔇' : '🔊';
+                }
+                return;
+            }
+
+            const fullscreen = e.target.closest('.top-fullscreen-btn');
+            if (fullscreen) {
+                const vid = fullscreen.closest('.short-item').querySelector('video');
+                if (vid) {
+                    if (document.fullscreenElement) {
+                        document.exitFullscreen();
+                    } else {
+                        vid.requestFullscreen?.() || vid.webkitRequestFullscreen?.();
+                    }
+                }
+                return;
+            }
+        });
+
+        function openMenuUI(shortId, anchorEl) {
+            let menu = document.querySelector('.menu-modal[data-short="' + shortId + '"]');
+            if (menu) return menu.classList.toggle('show');
+            menu = document.createElement('div');
+            menu.className = 'menu-modal show';
+            menu.dataset.short = shortId;
+            menu.innerHTML = `
+                <div style="display:flex; flex-direction:column; gap:8px; min-width:160px;">
+                    <button class="btn btn-sm btn-light" data-action="add-playlist">Добавить в плейлист</button>
+                    <button class="btn btn-sm btn-light" data-action="report">Пожаловаться</button>
+                    <button class="btn btn-sm btn-light" data-action="download">Скачать</button>
+                    <button class="btn btn-sm btn-secondary" data-action="close">Закрыть</button>
+                </div>
+            `;
+            document.body.appendChild(menu);
+            const rect = anchorEl.getBoundingClientRect();
+            menu.style.top = (rect.bottom + 8) + 'px';
+            menu.style.right = (window.innerWidth - rect.right) + 'px';
+
+            menu.addEventListener('click', (ev) => {
+                const act = ev.target.dataset.action;
+                if (!act) return;
+                if (act === 'close') return menu.remove();
+                if (act === 'add-playlist') { alert('Добавлено в плейлист (демо)'); menu.remove(); return; }
+                if (act === 'download') { const video = document.getElementById('video-' + shortId); if (video) window.location.href = video.src; menu.remove(); return; }
+                if (act === 'report') { menu.remove(); openReportModal(shortId); return; }
+            });
+        }
+
+        function openReportModal(shortId) {
+            let panel = document.getElementById('reportPanel-' + shortId);
+            if (panel) return panel.classList.add('show');
+            panel = document.createElement('div');
+            panel.className = 'share-modal-card';
+            panel.id = 'reportPanel-' + shortId;
+            panel.innerHTML = `
+                <div style="font-weight:600; margin-bottom:8px;">Пожаловаться на видео</div>
+                <div class="report-list">
+                    <label><input type="radio" name="reason-${shortId}" value="sex"> Сексуальный контент</label>
+                    <label><input type="radio" name="reason-${shortId}" value="abuse"> Оскорбления/Буллинг</label>
+                    <label><input type="radio" name="reason-${shortId}" value="spam"> Спам/мошенничество</label>
+                    <label><input type="radio" name="reason-${shortId}" value="other"> Другое</label>
+                </div>
+                <textarea id="reportText-${shortId}" placeholder="Комментарий (опционально)" style="width:100%; margin-top:8px; padding:6px; border-radius:6px; background:#0b0b0b; color:#fff; border:1px solid rgba(255,255,255,0.04)"></textarea>
+                <div style="display:flex; gap:8px; margin-top:10px; justify-content:flex-end;">
+                    <button class="btn btn-sm btn-light" id="reportCancel-${shortId}">Отмена</button>
+                    <button class="btn btn-sm btn-danger" id="reportSend-${shortId}">Отправить жалобу</button>
+                </div>
+            `;
+            document.body.appendChild(panel);
+            panel.classList.add('show');
+
+            document.getElementById('reportCancel-' + shortId).addEventListener('click', () => panel.remove());
+            document.getElementById('reportSend-' + shortId).addEventListener('click', async () => {
+                const radios = panel.querySelectorAll(`input[name="reason-${shortId}"]`);
+                let reason = Array.from(radios).find(r => r.checked)?.value;
+                const text = document.getElementById('reportText-' + shortId).value || '';
+                if (!reason) return alert('Выберите причину');
+                try {
+                    const res = await fetch(`/shorts/${shortId}/report/`, {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': csrftoken, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ reason, text })
+                    });
+                    if (res.ok) alert('Жалоба отправлена');
+                    else alert('Не удалось отправить');
+                } catch (e) {
+                    alert('Ошибка сети');
+                }
+                panel.remove();
+            });
+        }
+
+        const commentModal = document.getElementById('commentModal');
+        const commentList = document.getElementById('commentList');
+        const commentInput = document.getElementById('commentInput');
+        const sendCommentBtn = document.getElementById('sendCommentBtn');
+        let currentCommentsShort = null;
+
+        function openCommentsFor(shortId) {
+            if (!commentModal) return;
+            commentModal.classList.add('show');
+            currentCommentsShort = shortId;
+            commentList.innerHTML = '<div style="padding:8px; color:#aaa">Загрузка...</div>';
+            fetch(`/videos/shorts/${shortId}/comments/`).then(r => r.ok ? r.json() : Promise.reject()).then(data => renderComments(data)).catch(() => {
+                commentList.innerHTML = '<div style="padding:8px; color:#aaa">Пока нет комментариев</div>';
+            });
+        }
+
+        function renderComments(items) {
+            commentList.innerHTML = '';
+            if (!items || !items.length) return commentList.innerHTML = '<div style="padding:8px; color:#aaa">Пока нет комментариев</div>';
+            items.forEach(it => {
+                const row = document.createElement('div');
+                row.className = 'comment-row';
+                row.innerHTML = `<strong>${escapeHtml(it.author || 'user')}</strong><div style="margin-top:6px">${escapeHtml(it.text)}</div>`;
+                commentList.appendChild(row);
+            });
+        }
+
+        window.closeComments = () => {
+            commentModal?.classList.remove('show');
+            commentList.innerHTML = '';
+            commentInput.value = '';
+            currentCommentsShort = null;
+        };
+
+        sendCommentBtn.addEventListener('click', async () => {
+            const txt = commentInput.value.trim();
+            if (!txt || !currentCommentsShort) return;
+            sendCommentBtn.disabled = true;
+            try {
+                const r = await fetch(`/videos/shorts/${currentCommentsShort}/comments/add/`, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrftoken, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: txt })
+                });
+                if (r.ok) {
+                    const newC = await r.json();
+                    const row = document.createElement('div');
+                    row.className = 'comment-row';
+                    row.innerHTML = `<strong>${escapeHtml(newC.author || 'you')}</strong><div style="margin-top:6px">${escapeHtml(newC.text)}</div>`;
+                    commentList.insertBefore(row, commentList.firstChild);
+                    commentInput.value = '';
+                    // Update count live
+                    const countEl = document.getElementById(`comments-${currentCommentsShort}`);
+                    countEl.textContent = parseInt(countEl.textContent) + 1;
+                } else throw new Error();
+            } catch (e) {
+                const row = document.createElement('div');
+                row.className = 'comment-row';
+                row.innerHTML = `<strong>you</strong><div style="margin-top:6px">${escapeHtml(txt)} <small>(локально)</small></div>`;
+                commentList.insertBefore(row, commentList.firstChild);
+                commentInput.value = '';
+            } finally {
+                sendCommentBtn.disabled = false;
+            }
+        });
+
+        const shareModal = document.getElementById('shareModal');
+        const shareUrlEl = document.getElementById('shareUrl');
+        let shareTargetShort = null;
+
+        function openShareFor(shortId) {
+            shareTargetShort = shortId;
+            const url = location.origin + location.pathname + '?short=' + encodeURIComponent(shortId);
+            shareUrlEl.textContent = url;
+            shareModal?.classList.add('show');
+        }
+
+        window.copyShareLink = () => navigator.clipboard?.writeText(shareUrlEl.textContent || location.href).then(() => alert('Скопировано')).catch(() => alert('Не удалось'));
+
+        window.shareVia = (channel) => {
+            const url = encodeURIComponent(shareUrlEl.textContent || location.href);
+            const text = encodeURIComponent('Смотри это видео: ');
+            if (channel === 'telegram') window.open(`https://t.me/share/url?url=${url}&text=${text}`, '_blank');
+            if (channel === 'whatsapp') window.open(`https://wa.me/?text=${text}${url}`, '_blank');
+            if (channel === 'facebook') window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, '_blank');
+        };
+
+        window.closeShare = () => shareModal?.classList.remove('show');
+
+        function escapeHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+        setTimeout(() => {
+            const rects = videos.map(v => ({ v, top: v.getBoundingClientRect().top }));
+            const first = rects.reduce((a, b) => Math.abs(b.top) < Math.abs(a.top) ? b : a, rects[0]);
+            if (first?.v) setActiveVideo(first.v);
+        }, 160);
+
+        document.addEventListener('click', (e) => {
+            document.querySelectorAll('.menu-modal').forEach(m => {
+                if (!m.contains(e.target)) m.classList.remove('show');
+            });
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            document.querySelectorAll('video').forEach(v => v.controls = !!document.fullscreenElement);
+        });
+
+        window.followUser = (userId) => {
+            fetch(`/videos/subscribe/${userId}/`, { method: 'POST', headers: { 'X-CSRFToken': csrftoken, 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
+                .then(r => r.ok ? r.json() : Promise.reject()).then(data => alert(data.subscribed ? 'Подписан!' : 'Отписан!')).catch(() => alert('Ошибка'));
+        };
+    })();
+</script>
+
+</body>
+</html>

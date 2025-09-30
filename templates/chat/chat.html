@@ -1,0 +1,77 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Чат с {{ chat_user.username }}</title>
+    <link rel="stylesheet" href="{% static 'chat/chat.css' %}">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body>
+<div class="chat-container">
+    <div class="chat-header">
+        <img src="{% if chat_user.profile.avatar %}{{ chat_user.profile.avatar.url }}{% else %}{% static 'images/default_avatar.png' %}{% endif %}" alt="avatar" class="avatar">
+        <div class="header-info">
+            <span class="chat-username">{{ chat_user.username }}{% if chat_user.profile.is_verified %} <img class="verified-badge" src="{% static 'images/verified.png' %}" alt="✓">{% endif %}</span>
+            {% if request.user.is_authenticated and chat_user != request.user %}
+            <div class="subscribe-buttons" id="subscribe-buttons-{{ chat_user.id }}">
+                <!-- Кнопки подписки через JS -->
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div id="chat-box" class="chat-box">
+        {% for msg in messages %}
+        <div class="message {% if msg.sender == request.user %}sent{% else %}received{% endif %}" data-message-id="{{ msg.id }}">
+            {% if msg.sender != request.user %}
+            <img src="{% if msg.sender.profile.avatar %}{{ msg.sender.profile.avatar.url }}{% else %}{% static 'images/default_avatar.png' %}{% endif %}" class="message-avatar" alt="avatar">
+            {% endif %}
+            <div class="message-bubble">
+                {% if msg.sender != request.user %}
+                <div class="message-author">@{{ msg.sender.username }}{% if msg.sender.profile.is_verified %} <img class="verified-badge" src="{% static 'images/verified.png' %}" alt="✓">{% endif %}</div>
+                {% endif %}
+                {% if msg.content %}
+                <p>{{ msg.content }}</p>
+                {% endif %}
+                {% if msg.file %}
+                <div class="message-file">
+                    {% if msg.file.url|lower|slice:'-4:' == '.mp4' or msg.file.url|lower|slice:'-5:' == '.webm' %}
+                    <video controls class="media-content">
+                        <source src="{{ msg.file.url }}" type="video/mp4">
+                    </video>
+                    {% else %}
+                    <img src="{{ msg.file.url }}" alt="file" class="media-content">
+                    {% endif %}
+                </div>
+                {% endif %}
+                <span class="time">{{ msg.timestamp|date:"H:i" }}</span>
+            </div>
+            {% if msg.sender == request.user %}
+            <img src="{% if request.user.profile.avatar %}{{ request.user.profile.avatar.url }}{% else %}{% static 'images/default_avatar.png' %}{% endif %}" class="message-avatar" alt="avatar">
+            {% endif %}
+        </div>
+        {% empty %}
+        <div class="no-messages">
+            <p>Начните общение с @{{ chat_user.username }}</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    <form id="chat-form" class="chat-form" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="file" id="file-input" name="file" style="display:none;" accept="image/*,video/*">
+        <button type="button" class="attach-btn" id="attach-btn">📎</button>
+        <input type="text" id="chat-input" name="content" placeholder="Написать сообщение..." autocomplete="off" autofocus>
+        <button type="submit" class="send-btn">➤</button>
+    </form>
+</div>
+
+<script>
+    const CHAT_USER_ID = {{ chat_user.id }};
+    const CURRENT_USER_ID = {{ request.user.id }};
+    const CSRF_TOKEN = '{{ csrf_token }}';
+</script>
+<script src="{% static 'chat/chat.js' %}"></script>
+</body>
+</html>

@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ video.title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.plyr.io/3.7.8/plyr.css"/>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" href="{% url 'videos:home' %}">← Назад</a>
+        <span class="navbar-text">VideoHub</span>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-13">
+
+
+            <div class="card">
+                <div class="card-body p-0">
+                    <div class="plyr__video-embed" id="player">
+                        <video
+                                poster="{% if video.thumbnail %}{{ video.thumbnail.url }}{% endif %}"
+                                controls
+                                playsinline
+                                data-plyr-config='{"autoplay": true, "muted": true}'
+                        >
+                            <source src="{{ video.video_file.url }}" type="video/mp4">
+                        </video>
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="d-flex align-items-center mt-sm-1 p-2">
+                <a href="{% url 'users:profile' video.author.username %}"
+                   style="display: flex; text-decoration: none; color: inherit; gap: 10px; align-items: center;">
+                    {% if video.author.profile.avatar %}
+                    <img src="{{ video.author.profile.avatar.url }}" class="author-avatar"
+                         alt="{{ video.author.username }}" style="width: 40px; height: 40px;">
+                    {% else %}
+                    <div class="default-avatar" style="width: 40px; height: 40px; font-size: 16px;">👤</div>
+                    {% endif %}
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 500;">
+                            @{{ video.author.username }}
+                            {% if video.author.profile.is_verified %}
+                            <img class="verified-badge"
+                                 src="/static/images/images%20(1).jpeg" alt="✓"
+                                 style="width:16px; height:16px; object-fit:contain;">
+                            {% endif %}
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+
+            <div class="d-flex align-items-center gap-2 mb-3 p-3 bg-light rounded">
+                <h2 class="h4 mb-0">{{ video.title }}</h2>
+                <div class="ms-auto d-flex gap-2">
+                    {% if video.is_hd_premium %}
+                    <span class="badge hd-premium" style="animation: glow 2s infinite alternate;">
+            🎯 HD Premium
+        </span>
+                    {% endif %}
+                    <span class="badge {{ video.get_quality_badge }}">
+            {{ video.get_quality_display }}
+        </span>
+                </div>
+            </div>
+
+
+            <div class="p-3 mb-3 bg-light border rounded">
+                <h2 class="h4">{{ video.title }}</h2>
+                <div class="text-muted mb-2">
+                    👁️ {{ video.views }} просмотров • 📅 {{ video.created_at|date:"d.m.Y" }}
+                </div>
+                {% if video.description %}
+                <p class="mb-0">{{ video.description }}</p>
+                {% endif %}
+            </div>
+
+            <div class="card mt-3">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap gap-3 align-items-center">
+                        <!-- Кнопки лайков -->
+                        <div class="btn-group">
+                            <button id="like-btn"
+                                    class="btn {% if user_like == True %}btn-primary{% else %}btn-outline-primary{% endif %}"
+                                    onclick="handleLike(true)">
+                                👍 <span id="likes-count">{{ video.likes_count }}</span>
+                            </button>
+                            <button id="dislike-btn"
+                                    class="btn {% if user_like == False %}btn-danger{% else %}btn-outline-danger{% endif %}"
+                                    onclick="handleLike(false)">
+                                👎 <span id="dislikes-count">{{ video.dislikes_count }}</span>
+                            </button>
+                        </div>
+
+                        <!-- Кнопка подписки -->
+                        {% if user.is_authenticated and user != video.author %}
+                        {% if is_subscribed %}
+                        <form method="post" action="{% url 'users:toggle_subscription' video.author.username %}"
+                              class="m-0">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger">❌ Отписаться</button>
+                        </form>
+                        {% else %}
+                        <form method="post" action="{% url 'users:toggle_subscription' video.author.username %}"
+                              class="m-0">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-success">✅ Подписаться</button>
+                        </form>
+                        {% endif %}
+                        {% endif %}
+
+                        <!-- Кнопка поделиться -->
+                        <button class="btn btn-outline-success" onclick="shareVideo()">
+                            📤 Поделиться
+                        </button>
+
+                        <!-- Кнопка списка лайков -->
+                        <button class="btn btn-outline-secondary"
+                                onclick="window.location.href='{% url 'users:video_likes_list' video.id %}'">
+                            ❤️ {{ video.likes_count }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="card mt-4">
+                <div class="card-body">
+                    <h5>💬 Комментарии ({{ comments.count }})</h5>
+
+
+                    <!-- Форма для добавления комментария -->
+                    {% if user.is_authenticated %}
+                    <form method="post" class="mb-4">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                <textarea name="comment_text" class="form-control" rows="3"
+                          placeholder="Добавьте комментарий..." required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Отправить комментарий</button>
+                    </form>
+                    {% else %}
+                    <p class="text-muted">🔑 <a href="{% url 'users:login' %}">Войдите</a>, чтобы оставить комментарий
+                    </p>
+                    {% endif %}
+
+
+                    <div class="comments-list">
+                        {% for comment in comments %}
+                        <div class="card mb-2">
+                            <div class="card-body py-3">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <!-- ИСПРАВЛЕННАЯ ЧАСТЬ: используем comment.user вместо video.author -->
+
+                                    <a href="{% url 'users:profile' comment.user.username %}"
+                                       style="display: flex; text-decoration: none; color: inherit; gap: 8px; align-items: center; flex: 1;">
+                                        {% if comment.user.profile.avatar %}
+                                        <img src="{{ comment.user.profile.avatar.url }}" class="author-avatar"
+                                             alt="{{ comment.user.username }}" style="width: 32px; height: 32px;">
+                                        {% else %}
+                                        <div class="author-avatar default-avatar" style="width: 32px; height: 32px;">
+                                            👤
+                                        </div>
+                                        {% endif %}
+                                        <div>
+                                            <div style="display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500;">
+                                                @{{ comment.user.username }}
+                                                {% if comment.user.profile.is_verified %}
+                                                <img class="verified-badge"
+                                                     src="/static/images/images%20(1).jpeg" alt="✓"
+                                                     style="width:14px; height:14px; object-fit:contain;">
+                                                {% endif %}
+                                            </div>
+                                            <small class="text-muted">{{ comment.created_at|date:"d.m.Y H:i" }}</small>
+                                        </div>
+                                    </a>
+
+
+                                </div>
+                                <hr class="my-2">
+                                <p class="mb-0" style="margin-left: 40px;">{{ comment.text }}</p>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <p class="text-muted">Пока нет комментариев. Будьте первым!</p>
+                        {% endfor %}
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- JavaScript для лайков -->
+<script>
+
+
+    // Инициализация красивого видеоплеера
+    document.addEventListener('DOMContentLoaded', function() {
+        const player = new Plyr('video', {
+            // Настройки качества
+            quality: {
+                default: 576,
+                options: [4320, 2880, 2160, 1440, 1080, 720, 576, 480, 360, 240]
+            },
+
+            // Элементы управления
+            controls: [
+                'play-large',
+                'restart',
+                'rewind',
+                'play',
+                'fast-forward',
+                'progress',
+                'current-time',
+                'duration',
+                'mute',
+                'volume',
+                'captions',
+                'settings',
+                'pip',
+                'airplay',
+                'fullscreen'
+            ],
+
+            // Настройки
+            settings: ['quality', 'speed', 'loop'],
+            seekTime: 10,
+            volume: 1,
+            muted: false,
+            clickToPlay: true,
+            disableContextMenu: true,
+            hideControls: true,
+            resetOnEnd: false,
+            keyboard: {
+                focused: true,
+                global: true
+            },
+            tooltips: {
+                controls: true,
+                seek: true
+            },
+
+            // События
+            listeners: {
+                ready: function() {
+                    console.log('Plyr готов к работе!');
+                },
+                play: function() {
+                    console.log('Воспроизведение начато');
+                },
+                pause: function() {
+                    console.log('Воспроизведение приостановлено');
+                }
+            }
+        });
+
+        // Автоматическая пауза при скролле
+        window.addEventListener('scroll', function() {
+            if (window.scrollY > 100) {
+                player.pause();
+            }
+        });
+    });
+
+
+            function handleLike(likeStatus) {
+               const videoId = {{ video.id }};
+
+               fetch(`/video/${videoId}/like/`, {
+                   method: 'POST',
+                   headers: {
+                       'X-CSRFToken': '{{ csrf_token }}',
+                       'Content-Type': 'application/x-www-form-urlencoded',
+                   },
+                   body: `like_status=${likeStatus}`
+               })
+               .then(response => response.json())
+               .then(data => {
+                   // Обновляем счетчики
+                   document.getElementById('likes-count').textContent = data.likes_count;
+                   document.getElementById('dislikes-count').textContent = data.dislikes_count;
+
+                   // Обновляем стили кнопок
+                   const likeBtn = document.getElementById('like-btn');
+                   const dislikeBtn = document.getElementById('dislike-btn');
+
+                   // Сбрасываем стили
+                   likeBtn.classList.remove('btn-primary', 'btn-outline-primary');
+                   dislikeBtn.classList.remove('btn-danger', 'btn-outline-danger');
+
+                   // Применяем новые стили
+                   if (data.user_like === true) {
+                       likeBtn.classList.add('btn-primary');
+                       dislikeBtn.classList.add('btn-outline-danger');
+                   } else if (data.user_like === false) {
+                       likeBtn.classList.add('btn-outline-primary');
+                       dislikeBtn.classList.add('btn-danger');
+                   } else {
+                       likeBtn.classList.add('btn-outline-primary');
+                       dislikeBtn.classList.add('btn-outline-danger');
+                   }
+
+                   // Показываем уведомление
+                   if (data.user_like === true) {
+                       showLikeNotification();
+                   }
+               })
+               .catch(error => console.error('Error:', error));
+           }
+
+           function showLikeNotification() {
+               // Создаем уведомление о лайке
+               const notification = document.createElement('div');
+               notification.className = 'alert alert-success position-fixed top-0 end-0 m-3';
+               notification.style.zIndex = '9999';
+               notification.innerHTML = `
+                   <i class="fas fa-heart"></i> Вы поставили лайк!
+                   <button type="button" class="btn-close" onclick="this.parentElement.remove()"></button>
+               `;
+               document.body.appendChild(notification);
+
+               // Автоматически удаляем через 3 секунды
+               setTimeout(() => {
+                   if (notification.parentElement) {
+                       notification.remove();
+                   }
+               }, 3000);
+           }
+
+            function shareVideo() {
+            const videoUrl = window.location.href;
+            const videoTitle = '{{ video.title }}';
+
+            if (navigator.share) {
+                // Для мобильных устройств
+                navigator.share({
+                    title: videoTitle,
+                    text: 'Посмотри это видео: ',
+                    url: videoUrl,
+                })
+                .then(() => console.log('Успешный шаринг'))
+                .catch((error) => console.log('Ошибка шаринга:', error));
+            } else if (navigator.clipboard) {
+                // Для десктопа - копируем в буфер
+                navigator.clipboard.writeText(videoUrl)
+                    .then(() => {
+                        alert('Ссылка скопирована в буфер!');
+                    })
+                    .catch(err => {
+                        // Fallback - показываем ссылку
+                        prompt('Скопируйте ссылку:', videoUrl);
+                    });
+            } else {
+                // Старый способ
+                prompt('Скопируйте ссылку:', videoUrl);
+            }
+        }
+// Реальное автовоспроизведение с Plyr
+document.addEventListener('DOMContentLoaded', function() {
+    // Настройки плеера
+    const player = new Plyr('video', {
+        autoplay: true,
+        muted: true,
+        controls: [
+            'play-large', 'play', 'progress', 'current-time', 'duration',
+            'mute', 'volume', 'captions', 'settings', 'pip', 'fullscreen'
+        ],
+        settings: ['quality', 'speed'],
+        quality: {
+            default: 1080,
+            options: [4320, 2160, 1440, 1080, 720, 480]
+        },
+        speed: {
+            selected: 1,
+            options: [0.5, 0.75, 1, 1.25, 1.5, 2]
+        }
+    });
+
+    // Решаем проблему с автовоспроизведением
+    player.on('ready', function() {
+        console.log('Plyr готов!');
+
+        // Пытаемся запустить автовоспроизведение
+        player.play().catch(function(error) {
+            console.log('Автовоспроизведение заблокировано, нужен пользовательский клик');
+
+            // Показываем кнопку для включения звука
+            showPlayButton();
+        });
+    });
+
+    // Включаем звук при первом клике
+    document.addEventListener('click', function() {
+        if (player.muted) {
+            player.muted = false;
+        }
+    });
+});
+
+function showPlayButton() {
+    const playBtn = document.createElement('button');
+    playBtn.className = 'btn btn-primary position-fixed bottom-0 start-50 translate-middle-x mb-3';
+    playBtn.style.zIndex = '9999';
+    playBtn.innerHTML = '🎬 Нажмите для запуска видео';
+    playBtn.onclick = function() {
+        const player = Plyr.setup('video')[0];
+        player.play();
+        this.remove();
+    };
+    document.body.appendChild(playBtn);
+}
+
+</script>
+
+<style>
+@media (min-width: 768px) {
+    .container, .container-md, .container-sm {
+        max-width: 900px;
+    }
+    /* Plyr видеоплеер стили */
+    .plyr {
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+    }
+
+    .plyr--video {
+        background: #1a1a1a;
+    }
+
+    .plyr__control--overlaid {
+        background: rgba(255, 0, 0, 0.9);
+        padding: 25px;
+        border: none;
+        box-shadow: 0 4px 20px rgba(255, 0, 0, 0.3);
+    }
+
+    .plyr__control--overlaid:hover {
+        background: #ff0000;
+        transform: scale(1.1);
+    }
+
+    .plyr--full-ui input[type=range] {
+        color: #ff0000;
+    }
+
+    .plyr__control.plyr__control--overlaid {
+        border-radius: 50%;
+    }
+
+    .plyr__progress__buffer {
+        border-radius: 10px;
+    }
+
+    .plyr__menu__container {
+        border-radius: 8px;
+    }
+
+    .plyr__tooltip {
+        border-radius: 6px;
+        background: #333;
+    }
+
+    /* Кастомные цвета для элементов управления */
+    .plyr--video .plyr__controls {
+        background: linear-gradient(transparent, rgba(0,0,0,0.7));
+    }
+
+    .plyr__control svg {
+        filter: brightness(0) invert(1);
+    }
+
+    .plyr__time {
+        color: #fff;
+        font-weight: 500;
+    }
+
+    /* Анимации */
+    .plyr__control--overlaid {
+        transition: all 0.3s ease;
+    }
+
+    .plyr__control {
+        transition: all 0.2s ease;
+    }
+
+    .plyr__control:hover {
+        background: rgba(255, 0, 0, 0.2) !important;
+    }
+
+    /* Адаптивность */
+    @media (max-width: 768px) {
+        .plyr__controls {
+            padding: 10px;
+        }
+
+        .plyr__control--overlaid {
+            padding: 20px;
+        }
+    }
+        .author-info {
+                   display: flex;
+                   align-items: center;
+                   margin-bottom: 6px;
+               }
+
+              .default-avatar {
+        border-radius: 50%;
+        background: linear-gradient(45deg, #ff0000, #ff6b6b);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        border: 2px solid #fff;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .author-avatar {
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid #fff;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+               .author-name {
+                   font-size: 13px;
+                   color: #606060;
+               }
+
+               .verified-badge {
+                   width: 14px;
+                   height: 14px;
+                   margin-left: 4px;
+                   vertical-align: middle;
+               }
+
+       .btn {
+           transition: all 0.3s ease;
+       }
+
+    /* Стили для бейджей качества */
+.hd-premium {
+    background: linear-gradient(45deg, #ffd700, #ff6b00);
+    color: #000;
+    font-weight: bold;
+    padding: 6px 12px;
+    border-radius: 20px;
+    border: 2px solid #ffd700;
+    animation: glow 2s infinite alternate;
+}
+
+@keyframes glow {
+    from {
+        box-shadow: 0 0 5px #ffd700, 0 0 10px #ffd700;
+    }
+    to {
+        box-shadow: 0 0 15px #ff6b00, 0 0 20px #ff6b00;
+    }
+}
+
+/* Стили для обычных бейджей качества */
+.bg-secondary { background: linear-gradient(45deg, #6c757d, #495057) !important; }
+.bg-success { background: linear-gradient(45deg, #198754, #157347) !important; }
+.bg-primary { background: linear-gradient(45deg, #0d6efd, #0b5ed7) !important; }
+.bg-warning { background: linear-gradient(45deg, #ffc107, #ffca2c) !important; color: #000 !important; }
+.bg-danger { background: linear-gradient(45deg, #dc3545, #bb2d3b) !important; }
+
+.badge {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 15px;
+    border: 2px solid rgba(255,255,255,0.2);
+}
+
+
+</style>
+<script src="https://cdn.plyr.io/3.7.8/plyr.js"></script>
+</body>
+</html>

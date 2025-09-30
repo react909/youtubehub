@@ -1,0 +1,43 @@
+/* ===== Shorts CSS ===== */
+* { box-sizing: border-box; margin:0; padding:0; }
+html,body { height:100%; background:#000; color:#fff; font-family: Inter, Arial, sans-serif; }
+
+.shorts-container { height:100vh; overflow-y:auto; scroll-snap-type:y mandatory; -webkit-overflow-scrolling:touch; }
+
+.short-item { height:100vh; scroll-snap-align:start; position:relative; display:flex; align-items:stretch; justify-content:center; background:#000; }
+
+.short-video { width:100%; height:100%; object-fit:cover; display:block; -webkit-user-select:none; user-select:none; }
+
+/* Правые кнопки */
+.short-actions { position:absolute; right:16px; bottom:150px; display:flex; flex-direction:column; gap:16px; z-index:90; }
+.action-btn { width:56px; height:56px; border-radius:50%; background: rgba(255,255,255,0.08); border:none; color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:20px; transition:transform .12s ease; }
+.action-btn:hover { transform: translateY(-6px); }
+.action-count { font-size:12px; text-align:center; color:#ddd; margin-top:6px; }
+
+.action-btn.liked { background: linear-gradient(180deg, #ff6b81, #ff2d55); color:#fff; }
+
+/* Инфо снизу */
+.short-info { position:absolute; left:16px; bottom:22px; right:120px; z-index:80; text-shadow: 0 6px 18px rgba(0,0,0,0.8); }
+.creator-row { display:flex; gap:10px; align-items:center; }
+.creator-avatar { width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid #fff; }
+
+.follow-btn { background:#ff2b2b; color:#fff; border:none; padding:6px 10px; border-radius:18px; font-size:13px; }
+
+/* Комментарии */
+.comment-modal { position: fixed; left:0; right:0; bottom:-100%; background:#0b0b0b; border-top-left-radius:12px; border-top-right-radius:12px; transition: bottom .25s ease; z-index:200; padding:12px; max-height:70vh; overflow:auto; }
+.comment-modal.show { bottom:0; }
+.comment-list { max-height:55vh; overflow:auto; padding:8px; }
+.comment-row { padding:8px 6px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+
+/* Меню */
+.menu-modal { position:fixed; right:12px; top:64px; background:#121212; color:#fff; border-radius:8px; padding:8px; box-shadow:0 8px 30px rgba(0,0,0,0.6); z-index:250; display:none; }
+.menu-modal.show { display:block; }
+
+/* Share */
+.share-modal { position:fixed; left:50%; top:40%; transform:translate(-50%,-40%); background:#111; padding:12px; border-radius:10px; z-index:240; display:none; }
+.share-modal.show { display:block; }
+
+/* Responsive */
+@media (min-width:900px) {
+  .short-item { max-width:640px; margin:0 auto; border-left:120px solid #000; border-right:120px solid #000; }
+}

@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Профиль {{ profile_user.username }} - VideoHub</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" href="{% url 'videos:home' %}">← Назад</a>
+        <span class="navbar-text">Профиль пользователя</span>
+    </div>
+</nav>
+
+<div class="container mt-4">
+
+
+    {% block extra_css %}
+    <style>
+
+
+        .profile-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .profile-header {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 30px;
+            align-items: center;
+            padding: 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .profile-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.3);
+        }
+
+        .profile-avatar {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 4px solid white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            position: relative;
+            z-index: 1;
+        }
+
+        .default-avatar {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #ff0000, #ff6b6b);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            color: white;
+            border: 4px solid white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            position: relative;
+            z-index: 1;
+        }
+
+        .profile-info {
+            position: relative;
+            z-index: 1;
+            flex: 1;
+        }
+
+        .profile-info h1 {
+            margin: 0 0 10px 0;
+            font-size: 32px;
+            font-weight: bold;
+        }
+
+        .profile-bio {
+            font-size: 16px;
+            opacity: 0.9;
+            margin-bottom: 15px;
+        }
+
+        .profile-stats {
+            display: flex;
+            gap: 40px;
+            margin: 20px 0;
+        }
+
+        .stat-item {
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+
+        .stat-item:hover {
+            transform: translateY(-2px);
+        }
+
+        .stat-item strong {
+            display: block;
+            font-size: 24px;
+            color: white;
+        }
+
+        .stat-item span {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .profile-actions {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .follow-btn {
+            background: #ff0000;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .follow-btn.subscribed {
+            background: #28a745;
+        }
+
+        .follow-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .edit-btn {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.3s ease;
+        }
+
+        .edit-btn:hover {
+            background: #545b62;
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .profile-tabs {
+            display: flex;
+            border-bottom: 2px solid #e0e0e0;
+            margin-bottom: 30px;
+            background: white;
+            border-radius: 10px 10px 0 0;
+            overflow: hidden;
+        }
+
+        .tab-btn {
+            padding: 20px 30px;
+            border: none;
+            background: none;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            flex: 1;
+            text-align: center;
+        }
+
+        .tab-btn.active {
+            border-bottom-color: #ff0000;
+            color: #ff0000;
+            background: #f8f9fa;
+        }
+
+        .tab-btn:hover {
+            background: #f8f9fa;
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .videos-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 25px;
+        }
+
+        .video-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+            border: 1px solid #e0e0e0;
+        }
+
+        .video-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+        }
+
+        .video-link {
+            text-decoration: none;
+            color: inherit;
+            display: block;
+        }
+
+        .video-thumbnail {
+            position: relative;
+            width: 100%;
+            height: 180px;
+            overflow: hidden;
+            background: #000;
+        }
+
+        .video-thumbnail video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+
+        .video-card:hover .video-thumbnail video {
+            transform: scale(1.05);
+        }
+
+        .video-duration {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .video-stats {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .video-info {
+            padding: 15px;
+        }
+
+        .video-info h3 {
+            margin: 0 0 8px 0;
+            font-size: 16px;
+            line-height: 1.3;
+            color: #0f0f0f;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .video-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            color: #606060;
+        }
+
+        .shorts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .short-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+
+        .short-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+        }
+
+        .short-thumbnail {
+            position: relative;
+            width: 100%;
+            height: 350px;
+            overflow: hidden;
+            background: #000;
+        }
+
+        .short-thumbnail video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+
+        .short-card:hover .short-thumbnail video {
+            transform: scale(1.05);
+        }
+
+        .short-stats {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+        }
+
+        .short-info {
+            padding: 12px;
+        }
+
+        .short-info p {
+            margin: 0;
+            font-size: 14px;
+            line-height: 1.3;
+            color: #0f0f0f;
+            font-weight: 500;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+            grid-column: 1 / -1;
+        }
+
+        .empty-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .empty-state h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .btn-primary {
+            background: #ff0000;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            color: white;
+            text-decoration: none;
+            display: inline-block;
+            margin-top: 15px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            background: #cc0000;
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        /* Модальные окна для подписчиков/лайков */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+        }
+
+        .modal-content {
+            background: white;
+            margin: 5% auto;
+            padding: 20px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-close {
+            float: right;
+            font-size: 24px;
+            cursor: pointer;
+        }
+
+        .user-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .user-item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #e0e0e0;
+            transition: background 0.3s ease;
+        }
+
+        .user-item:hover {
+            background: #f8f9fa;
+        }
+
+        .user-item-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-right: 15px;
+        }
+
+        .user-item-info {
+            flex: 1;
+        }
+
+        .user-item-name {
+            font-weight: 500;
+            margin: 0;
+        }
+
+        .user-item-username {
+            color: #666;
+            font-size: 14px;
+            margin: 0;
+        }
+
+        @media (max-width: 768px) {
+            .profile-header {
+                flex-direction: column;
+                text-align: center;
+                gap: 20px;
+                padding: 20px;
+            }
+
+            .profile-stats {
+                gap: 20px;
+                justify-content: center;
+            }
+
+            .videos-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .shorts-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .profile-tabs {
+                flex-direction: column;
+            }
+
+            .tab-btn {
+                padding: 15px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .shorts-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .profile-stats {
+                flex-wrap: wrap;
+            }
+
+            .stat-item {
+                flex: 1 0 45%;
+                margin-bottom: 10px;
+            }
+        }
+
+        .username {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px; /* расстояние между ником и галочкой */
+  font-weight: 600;
+}
+
+.username img.verified-icon {
+  width: 16px;
+  height: 16px;
+}
+
+
+
+         .video-details {
+                flex: 1;
+                min-width: 0;
+            }
+
+            .video-title {
+                font-size: 14px;
+                font-weight: 600;
+                line-height: 1.3;
+                margin: 0 0 8px 0;
+                color: #0f0f0f;
+                display: -webkit-box;
+                -webkit-line-clamp: 2;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+            }
+
+            .author-info {
+     display: flex;
+    align-items: flex-start;
+    margin-bottom: 6px;
+    justify-content: flex-start;
+    flex-direction: column;
+    gap:5px;
+            }
+
+            .author-avatar {
+                width: 30px;
+                height: 30px;
+                border-radius: 50%;
+                object-fit: cover;
+                margin-right: 8px;
+            }
+
+            .default-avatar {
+                background: linear-gradient(45deg, #ff0000, #ff6b6b);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 12px;
+                color: white;
+            }
+
+            .author-name {
+                font-size: 13px;
+                color: #606060;
+            }
+
+            .verified-badge {
+                width: 14px;
+                height: 14px;
+                margin-left: 4px;
+                vertical-align: middle;
+            }
+
+
+        /* stats-block.css */
+.stat-card {
+  padding: .75rem .5rem;
+  border-radius: .375rem; /* 6px */
+  transition: background-color .15s ease-in-out;
+}
+.stat-card:hover {
+  background-color: var(--bs-light);
+}
+.stat-card__value {
+  font-size: 1.1rem;
+}
+@media (min-width: 768px) {
+  .stat-card__value {
+    font-size: 1.25rem;
+  }
+}
+
+
+.default-avatar {
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+    border: 2px solid #fff;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+/* Разные цвета для разных пользователей */
+.default-avatar.color-1 { background: linear-gradient(45deg, #ff0000, #ff6b6b); }
+.default-avatar.color-2 { background: linear-gradient(45deg, #4CAF50, #8BC34A); }
+.default-avatar.color-3 { background: linear-gradient(45deg, #2196F3, #03A9F4); }
+.default-avatar.color-4 { background: linear-gradient(45deg, #9C27B0, #E91E63); }
+.default-avatar.color-5 { background: linear-gradient(45deg, #FF9800, #FFC107); }
+
+
+    </style>
+    {% endblock %}
+
+    {% block content %}
+    <div class="profile-container">
+        <!-- Шапка профиля -->
+        <div class="profile-header">
+            <div class="avatar-section">
+                {% if profile_user.profile.avatar %}
+                <img src="{{ profile_user.profile.avatar.url }}" class="profile-avatar">
+                {% else %}
+                <div class="default-avatar">👤</div>
+                {% endif %}
+            </div>
+
+            <div class="profile-info">
+
+                <h1 style="display: flex;  justify-content: flex-start; align-items: flex-start;">
+                    @{{ profile_user.username }}
+                    {% if profile_user.profile.is_verified %}
+                    <img class="username" src="/static/images/1711047110_-removebg-preview.png"
+                         alt="✓"
+                         style="width: 100%x; height: 35px; margin-left: -15px;  vertical-align: middle;">
+                    {% endif %}
+                </h1>
+
+                {% if profile_user.profile.bio %}
+                <p class="profile-bio">{{ profile_user.profile.bio }}</p>
+                {% endif %}
+
+                {# stats-block.html #}
+                <ul class="list-unstyled row g-3 text-center mb-0"><!-- g-3 = 1rem gutter между ячейками -->
+
+                    <!-- Видео -->
+                    <li class="col-6 col-md">
+                        <a class="stat-card d-block text-decoration-none text-dark"
+                           href="{% url 'users:profile' profile_user.username %}">
+                            <span class="stat-card__value d-block fw-bold">{{ total_videos }}</span>
+                            <span class="stat-card__label d-block small text-muted">Видео</span>
+                        </a>
+                    </li>
+
+                    <!-- Подписчики -->
+                    <li class="col-6 col-md">
+                        <a class="stat-card d-block text-decoration-none text-dark"
+                           href="{% url 'users:followers_list' profile_user.username %}">
+                            <span class="stat-card__value d-block fw-bold">{{ subscribers_count }}</span>
+                            <span class="stat-card__label d-block small text-muted">Подписчики</span>
+                        </a>
+                    </li>
+
+                    <!-- Подписки -->
+                    <li class="col-6 col-md">
+                        <a class="stat-card d-block text-decoration-none text-dark"
+                           href="{% url 'users:following_list' profile_user.username %}">
+                            <span class="stat-card__value d-block fw-bold">{{ user_subscriptions }}</span>
+                            <span class="stat-card__label d-block small text-muted">Подписки</span>
+                        </a>
+                    </li>
+
+                    <!-- Просмотры (без ссылки) -->
+                    <li class="col-6 col-md">
+                        <div class="stat-card d-block">
+                            <span class="stat-card__value d-block fw-bold">{{ total_views }}</span>
+                            <span class="stat-card__label d-block small text-muted">Просмотры</span>
+                        </div>
+                    </li>
+
+                    <!-- Лайки -->
+                    <li class="col-6 col-md">
+                        <a class="stat-card d-block text-decoration-none text-dark"
+                           href="{% url 'users:user_likes_list' profile_user.username %}">
+                            <span class="stat-card__value d-block fw-bold">{{ total_likes }}</span>
+                            <span class="stat-card__label d-block small text-muted">Лайки</span>
+                        </a>
+                    </li>
+                </ul>
+
+                <div class="profile-actions">
+                    {% if user == profile_user %}
+                    <a href="{% url 'users:edit_profile' %}" class="edit-btn">✏️ Редактировать профиль</a>
+                    {% else %}
+
+
+                    {% if user.is_authenticated %}
+                    {% if request.user != profile_user %}
+                    {% if is_subscribed %}
+                    <!-- Уже подписан -->
+                    <form method="post" action="{% url 'users:toggle_subscription' profile_user.username %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger">Отписаться</button>
+                    </form>
+                    <a href="{% url 'users:chat' profile_user.username %}" class="btn btn-primary">Написать</a>
+
+                    {% else %}
+                    <!-- Ещё не подписан -->
+                    <form method="post" action="{% url 'users:toggle_subscription' profile_user.username %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-success">Подписаться</button>
+                    </form>
+                    {% endif %}
+                    {% endif %}
+                    {% endif %}
+
+
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="profile-tabs">
+            <button class="tab-btn active" onclick="showTab('videos')">📹 Видео ({{ videos.count }})</button>
+            <button class="tab-btn" onclick="showTab('shorts')">🎬 Шорты ({{ shorts.count }})</button>
+            <button class="tab-btn" onclick="showTab('liked')">❤️ Понравившиеся</button>
+        </div>
+
+        <div id="videos-tab" class="tab-content active">
+            <div class="videos-grid">
+                {% for video in videos %}
+                <div class="video-card">
+                    <a href="{% url 'videos:video_detail' video.id %}" class="video-link">
+                        <div class="video-thumbnail">
+                            <video preload="metadata" muted>
+                                <source src="{{ video.video_file.url }}#t=1" type="video/mp4">
+                            </video>
+                            <div class="video-duration">
+                                {% if video.duration_str %}
+                                {{ video.duration_str }}
+                                {% else %}
+                                00:00
+                                {% endif %}
+                            </div>
+                            <div class="video-stats">
+                                👁️ {{ video.views }} • ❤️ {{ video.likes_count }}
+                            </div>
+                        </div>
+                        <div class="video-info"
+                             style="    padding: 10px; gap: 5px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;">
+                            <h3>{{ video.title|truncatechars:50 }}</h3>
+
+
+                            <div class="author-info" style="">
+                                <a href="{% url 'users:profile' video.author.username %}"
+                                   style="display: flex; align-items: center; text-decoration: none; color: inherit;">
+                                    {% if video.author.profile.avatar %}
+                                    <img src="{{ video.author.profile.avatar.url }}" class="author-avatar"
+                                         alt="{{ video.author.username }}">
+                                    {% else %}
+                                    <div class="author-avatar default-avatar">
+                                        👤
+                                    </div>
+                                    {% endif %}
+
+
+                                    <h3 style="display: flex;  justify-content: flex-start; align-items: flex-start;">
+                                        @{{ profile_user.username }}
+                                        {% if profile_user.profile.is_verified %}
+                                        <img class="username" src="/static/images/1711047110_-removebg-preview.png"
+                                             alt="✓"
+                                             style="  width: 46px; height: 24px; vertical-align: middle; margin-left: -10px;">
+                                        {% endif %}
+                                    </h3>
+
+                                    <div class="video-meta">
+                                        <span>{{ video.created_at|date:"d.m.Y" }}</span>
+                                </a>
+                            </div>
+
+
+                        </div>
+                </div>
+                </a>
+            </div>
+            {% empty %}
+            <div class="empty-state">
+                <div class="empty-icon">🎬</div>
+                <h3>Пока нет видео</h3>
+                <p>Этот пользователь еще не загрузил видео</p>
+                {% if user == profile_user %}
+                <a href="{% url 'videos:upload_video' %}" class="btn btn-primary">Загрузить первое видео</a>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div id="shorts-tab" class="tab-content">
+        <div class="shorts-grid">
+            {% for short in shorts %}
+            <div class="short-card">
+                <a href="{% url 'videos:short_detail' short.id %}">
+                    <div class="short-thumbnail">
+                        <video preload="metadata" muted>
+                            <source src="{{ short.video_file.url }}#t=1" type="video/mp4">
+                        </video>
+                        <div class="short-stats">
+                            👁️ {{ short.views }} • ❤️ {{ short.likes_count }}
+                        </div>
+                    </div>
+                    <div class="short-info">
+                        <p>{{ short.title|truncatechars:30 }}</p>
+                    </div>
+                </a>
+            </div>
+            {% empty %}
+            <div class="empty-state">
+                <div class="empty-icon">⚡</div>
+                <h3>Пока нет шортов</h3>
+                <p>Этот пользователь еще не создал шорты</p>
+                {% if user == profile_user %}
+                <a href="{% url 'videos:upload_short' %}" class="btn btn-primary">Создать первый шорт</a>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div id="liked-tab" class="tab-content">
+        <div class="empty-state">
+            <div class="empty-icon">❤️</div>
+            <h3>Понравившиеся видео</h3>
+            <p>Здесь будут отображаться видео, которые понравились пользователю</p>
+        </div>
+    </div>
+</div>
+
+<!-- Модальные окна -->
+<div id="followersModal" class="modal">
+    <div class="modal-content">
+        <span class="modal-close" onclick="closeModal('followersModal')">&times;</span>
+        <h3>Подписчики</h3>
+        <div class="user-list" id="followersList">
+            <!-- Список подписчиков будет загружен через AJAX -->
+        </div>
+    </div>
+</div>
+
+<div id="subscriptionsModal" class="modal">
+    <div class="modal-content">
+        <span class="modal-close" onclick="closeModal('subscriptionsModal')">&times;</span>
+        <h3>Подписки</h3>
+        <div class="user-list" id="subscriptionsList">
+            <!-- Список подписок будет загружен через AJAX -->
+        </div>
+    </div>
+</div>
+
+<div id="likesModal" class="modal">
+    <div class="modal-content">
+        <span class="modal-close" onclick="closeModal('likesModal')">&times;</span>
+        <h3>Лайки</h3>
+        <div class="user-list" id="likesList">
+            <!-- Список лайков будет загружен через AJAX -->
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Функции для вкладок
+    function showTab(tabName) {
+        // Скрываем все вкладки
+        document.querySelectorAll('.tab-content').forEach(tab => {
+            tab.classList.remove('active');
+        });
+
+        // Убираем активный класс у всех кнопок
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.classList.remove('active');
+        });
+
+        // Показываем выбранную вкладку
+        document.getElementById(tabName + '-tab').classList.add('active');
+        event.target.classList.add('active');
+    }
+
+    // Функции для модальных окон
+    function showModal(modalId) {
+        const modal = document.getElementById(modalId);
+        modal.style.display = 'block';
+
+        // Загружаем данные при открытии модального окна
+        loadModalData(modalId);
+    }
+
+    function closeModal(modalId) {
+        document.getElementById(modalId).style.display = 'none';
+    }
+
+    function loadModalData(modalId) {
+        const listElement = document.getElementById(modalId.replace('Modal', 'List'));
+        const userId = {{ profile_user.id }};
+
+        let url = '';
+        if (modalId === 'followersModal') {
+            url = `/api/users/${userId}/followers/`;
+        } else if (modalId === 'subscriptionsModal') {
+            url = `/api/users/${userId}/subscriptions/`;
+        } else if (modalId === 'likesModal') {
+            url = `/api/users/${userId}/likes/`;
+        }
+
+        if (url) {
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    listElement.innerHTML = data.html || '<p>Данные не найдены</p>';
+                })
+                .catch(error => {
+                    listElement.innerHTML = '<p>Ошибка загрузки данных</p>';
+                    console.error('Error:', error);
+                });
+        }
+    }
+
+    // Подписка/отписка
+    function toggleSubscription(userId) {
+        fetch(`/api/subscribe/${userId}/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Ошибка при подписке');
+        });
+    }
+
+    // Закрытие модальных окон при клике вне их
+    window.onclick = function(event) {
+        if (event.target.classList.contains('modal')) {
+            event.target.style.display = 'none';
+        }
+    }
+
+    // Загрузка страницы
+    document.addEventListener('DOMContentLoaded', function() {
+        // Активируем первую вкладку по умолчанию
+        showTab('videos');
+    });
+</script>
+{% endblock %}
+
+</body>
+</html>

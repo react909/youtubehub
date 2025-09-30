@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+</head>
+<body>
+
+{% extends 'base.html' %}
+
+{% block title %}Подписчики {{ profile_user.username }} - VideoHub{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex align-items-center mb-4">
+        <a href="{% url 'users:profile' profile_user.username %}" class="btn btn-outline-secondary me-3">
+            ← Назад к профилю
+        </a>
+        <h1>👥 Подписчики {{ profile_user.username }}</h1>
+        <span class="badge bg-primary ms-3">{{ followers_count }}</span>
+    </div>
+
+    <div class="row">
+        {% for follower in followers %}
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <a href="{% url 'users:profile' follower.username %}" class="text-decoration-none">
+                            {% if follower.profile.avatar %}
+                            <img src="{{ follower.profile.avatar.url }}"
+                                 class="rounded-circle me-3" width="50" height="50" alt="Аватар">
+                            {% else %}
+                            <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center me-3"
+                                 style="width: 50px; height: 50px;">
+                                👤
+                            </div>
+                            {% endif %}
+                        </a>
+                        <div>
+                            <a href="{% url 'users:profile' follower.username %}"
+                               class="text-decoration-none text-dark">
+                                <h5 class="mb-1">@{{ follower.username }}</h5>
+                            </a>
+                            <small class="text-muted">
+                                Подписан на {{follower.user_subscriptions.count}} каналов
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12 text-center py-5">
+            <div class="display-1">👥</div>
+            <h3>Пока нет подписчиков</h3>
+            <p class="text-muted">Когда появятся подписчики, они отобразятся здесь</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+    function followUser(userId) {
+        fetch(`/videos/subscribe/${userId}/`, {{
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/x-www-form-urlencoded',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.subscribed) {
+                alert('Вы подписались на пользователя!');
+                location.reload();
+            }
+        });
+    }
+</script>
+{% endblock %}
+
+</body>
+</html>

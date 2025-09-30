@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+</head>
+<body>
+
+{% extends 'base.html' %}
+
+{% block title %}Лайки {{ profile_user.username }} - VideoHub{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex align-items-center mb-4">
+        <a href="{% url 'users:profile' profile_user.username %}" class="btn btn-outline-secondary me-3">
+            ← Назад к профилю
+        </a>
+        <h1>❤️ Лайки {{ profile_user.username }}</h1>
+        <span class="badge bg-danger ms-3">{{ total_likes_count }}</span>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body text-center">
+                    <h3 class="text-danger">{{ total_likes_count }}</h3>
+                    <p class="text-muted mb-0">Всего лайков</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body text-center">
+                    <h3 class="text-primary">{{ unique_likers_count }}</h3>
+                    <p class="text-muted mb-0">Уникальных пользователей</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Список пользователей которые лайкали -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">👥 Пользователи, которые лайкали видео</h5>
+        </div>
+        <div class="card-body">
+            {% for user_liker, like_count in user_likes %}
+            <div class="d-flex align-items-center justify-content-between mb-3 p-3 border rounded">
+                <div class="d-flex align-items-center">
+                    <a href="{% url 'users:profile' user_liker.username %}" class="text-decoration-none">
+                        {% if user_liker.profile.avatar %}
+                            <img src="{{ user_liker.profile.avatar.url }}"
+                                 class="rounded-circle me-3" width="50" height="50" alt="Аватар">
+                        {% else %}
+                            <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center me-3"
+                                 style="width: 50px; height: 50px;">
+                                👤
+                            </div>
+                        {% endif %}
+                    </a>
+                    <div>
+                        <a href="{% url 'users:profile' user_liker.username %}"
+                           class="text-decoration-none text-dark">
+                            <h5 class="mb-1">@{{ user_liker.username }}</h5>
+                        </a>
+                        <small class="text-muted">
+                            {{ user_liker.video_set.count }} видео •
+                            {{ user_liker.subscribers.count }} подписчиков
+                        </small>
+                    </div>
+                </div>
+
+                <div class="text-end">
+                    <span class="badge bg-danger fs-6">{{ like_count }} ❤️</span>
+                    <div class="text-muted small mt-1">лайков</div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="text-center py-5">
+                <div class="display-1 text-muted">❤️</div>
+                <h3>Пока нет лайков</h3>
+                <p class="text-muted">Когда появятся лайки, они отобразятся здесь</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+</body>
+</html>
